@@ -1,1 +1,11 @@
-# TODO: docker-compose (Qdrant + Chroma, batas CPU/RAM sama)
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    container_name: bench_qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    cpus: "4"
+    mem_limit: 8g
