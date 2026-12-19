@@ -16,6 +16,9 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./data/chroma:/data
+      - chroma_data:/data
     cpus: "4"
     mem_limit: 5g
+
+volumes:
+  chroma_data:
