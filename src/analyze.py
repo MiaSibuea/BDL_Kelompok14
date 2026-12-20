@@ -4,7 +4,8 @@ Pemakaian (dari folder utama proyek):
   python src/analyze.py              # bahasa Indonesia (untuk laporan)
   python src/analyze.py --lang en    # bahasa Inggris (untuk paper)
 
-Masukan : results/raw/*_raw.json   (dibuat oleh src/benchmark.py, satu file per basis data)
+Masukan : results/<db>_benchmark.csv  (dibuat oleh src/benchmark.py, satu file per basis data,
+          satu baris per pengulangan)
 Keluaran: results/summary.csv      (mean, SD, jumlah pengulangan per metrik)
           results/summary.md       (tabel mean ± SD siap tempel ke laporan)
           results/charts/*.png     (grafik)
@@ -60,12 +61,18 @@ TXT = {
 }
 
 
-def load_raw(raw_dir):
+def load_raw(res_dir):
+    """Baca results/<db>_benchmark.csv -> {db: {"runs": [baris...], ...}}."""
     docs = {}
-    for path in sorted(glob.glob(os.path.join(raw_dir, "*_raw.json"))):
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-        docs[d["adapter"]] = d
+    for path in sorted(glob.glob(os.path.join(res_dir, "*_benchmark.csv"))):
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        if not rows:
+            continue
+        runs = [{k: (float(v) if v not in ("", None) else None) for k, v in r.items() if k != "db"} for r in rows]
+        db = rows[0]["db"]
+        docs[db] = {"runs": runs, "n_records": int(runs[0]["n_records"]), "repeats": len(runs),
+                    "data_source": "csv"}
     return docs
 
 
@@ -78,28 +85,22 @@ def stat(values):
 
 def collect(docs, k):
     """Kumpulkan semua metrik: {kunci: {db: stat}} beserta satuannya."""
-    spec = [("insert_total_s", "s", lambda r: r["insert"]["total_s"]),
-            ("insert_wait_ready_s", "s", lambda r: r["insert"]["wait_ready_s"]),
-            ("insert_throughput_rec_s", "rec/s", lambda r: r["insert"]["throughput_rec_s"])]
+    spec = [("insert_total_s", "s", "insert_time_s"),
+            ("insert_throughput_rec_s", "rec/s", "insert_rps")]
     for op in OPS:
-        for m, unit in (("mean_ms", "ms"), ("p95_ms", "ms"), ("p99_ms", "ms"), ("throughput_ops_s", "ops/s")):
-            spec.append((f"{op}_{m}", unit, (lambda o, mm: lambda r: r[o][mm])(op, m)))
-    spec += [("search_recall_at_k", "", lambda r: r["search"]["recall_at_k"]),
-             ("memory_mib", "MiB", lambda r: r["docker"]["mem_mib"]),
-             ("disk_mb", "MB", lambda r: r["docker"]["disk_mb"])]
+        for m in ("mean", "p50", "p95", "p99"):
+            spec.append((f"{op}_{m}_ms", "ms", f"{op}_{m}_ms"))
+    spec += [("search_throughput_ops_s", "ops/s", "search_qps"),
+             ("search_recall_at_k", "", f"recall@{k}")]
+    # Memori/disk hanya ada bila benchmark.py mencatatnya (kolom opsional).
+    spec += [("memory_mib", "MiB", "mem_mib"), ("disk_mb", "MB", "disk_mb")]
     out = {}
-    for key, unit, fn in spec:
+    for key, unit, col in spec:
         out[key] = {"unit": unit, "by_db": {}}
         for db, d in docs.items():
-            vals = []
-            for run in d["runs"]:
-                try:
-                    vals.append(fn(run))
-                except (KeyError, TypeError):
-                    vals.append(None)
-            s = stat(vals)
-            if s:
-                out[key]["by_db"][db] = s
+            s_ = stat([run.get(col) for run in d["runs"]])
+            if s_:
+                out[key]["by_db"][db] = s_
     return out
 
 
@@ -124,8 +125,9 @@ def write_tables(metrics, docs, out_dir, tx, k):
 
     def label(key):
         if key.startswith("insert_"):
-            return {"insert_total_s": tx["ins_total"], "insert_wait_ready_s": tx["ins_wait"],
-                    "insert_throughput_rec_s": tx["ins_thr"]}[key]
+            return {"insert_total_s": tx["ins_total"], "insert_throughput_rec_s": tx["ins_thr"]}[key]
+        if key == "search_throughput_ops_s":
+            return f"{tx['op']['search']}: {tx['thr_ops']}"
         if key == "search_recall_at_k":
             return tx["recall"].format(k=k)
         if key == "memory_mib":
@@ -133,7 +135,7 @@ def write_tables(metrics, docs, out_dir, tx, k):
         if key == "disk_mb":
             return tx["disk"]
         op, rest = key.split("_", 1)
-        nice = {"mean_ms": tx["mean_ms"], "p95_ms": tx["p95_ms"], "p99_ms": tx["p99_ms"], "throughput_ops_s": tx["thr_ops"]}[rest]
+        nice = {"mean_ms": tx["mean_ms"], "p95_ms": tx["p95_ms"], "p99_ms": tx["p99_ms"], "p50_ms": "p50 (ms)"}[rest]
         return f"{tx['op'][op]}: {nice}"
 
     lines = [f"| {tx['metric']} | " + " | ".join(NAMES[d] for d in dbs) + " |",
@@ -215,7 +217,9 @@ def make_charts(metrics, docs, out_dir, tx, k, foot):
         finish(fig, axes, title, os.path.join(cdir, fname), dbs, foot)
 
     ops_chart("latency.png", tx["title_lat"], [("mean_ms", tx["mean_ms"], 1), ("p95_ms", tx["p95_ms"], 1)])
-    ops_chart("throughput.png", tx["title_thr"], [("throughput_ops_s", tx["thr_ops"], 0)])
+    fig, axes = new_fig(1, width_per=3.8)
+    grouped_bar(axes[0], [tx["op"]["search"]], metrics, lambda c: "search_throughput_ops_s", dbs, tx["thr_ops"], digits=0)
+    finish(fig, axes, tx["title_thr"], os.path.join(cdir, "throughput.png"), dbs, foot)
 
     fig, axes = new_fig(2, width_per=3.6)
     for ax, (key, ylabel, digits) in zip(axes, [("insert_total_s", tx["ins_total"], 1), ("insert_throughput_rec_s", tx["ins_thr"], 0)]):
@@ -226,31 +230,35 @@ def make_charts(metrics, docs, out_dir, tx, k, foot):
     grouped_bar(axes[0], [tx["recall"].format(k=k)], metrics, lambda c: "search_recall_at_k", dbs, "recall", ylim=(0, 1.1), digits=3)
     finish(fig, axes, tx["title_rec"], os.path.join(cdir, "recall.png"), dbs, foot)
 
-    fig, axes = new_fig(2, width_per=3.6)
-    for ax, (key, ylabel) in zip(axes, [("memory_mib", tx["mem"]), ("disk_mb", tx["disk"])]):
-        grouped_bar(ax, [ylabel.split(" (")[0]], metrics, lambda c, key=key: key, dbs, ylabel, digits=0)
-    finish(fig, axes, tx["title_res"], os.path.join(cdir, "resources.png"), dbs, foot)
+    res = [(k_, l_) for k_, l_ in [("memory_mib", tx["mem"]), ("disk_mb", tx["disk"])] if metrics[k_]["by_db"]]
+    if res:
+        fig, axes = new_fig(len(res), width_per=3.6)
+        for ax, (key, ylabel) in zip(axes, res):
+            grouped_bar(ax, [ylabel.split(" (")[0]], metrics, lambda c, key=key: key, dbs, ylabel, digits=0)
+        finish(fig, axes, tx["title_res"], os.path.join(cdir, "resources.png"), dbs, foot)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lang", choices=["id", "en"], default="id")
-    ap.add_argument("--raw-dir", default=os.path.join(ROOT, "results", "raw"))
+    ap.add_argument("--raw-dir", default=os.path.join(ROOT, "results"))
     ap.add_argument("--out-dir", default=os.path.join(ROOT, "results"))
     args = ap.parse_args()
     tx = TXT[args.lang]
 
     docs = load_raw(args.raw_dir)
     if not docs:
-        sys.exit(f"Tidak ada file *_raw.json di {args.raw_dir}. Jalankan src/benchmark.py dulu.")
+        sys.exit(f"Tidak ada file *_benchmark.csv di {args.raw_dir}. Jalankan src/benchmark.py dulu.")
     os.makedirs(args.out_dir, exist_ok=True)
-    k = next(iter(docs.values()))["params"]["TOP_K"]
+    k = 10  # TOP_K di config.py
 
     warnings = []
     for db, d in docs.items():
-        if d["data_source"] == "random" or d["n_records"] < 100_000 or d["repeats"] < 3 or len(d["runs"]) < 3:
-            warnings.append(f"{NAMES.get(db, db)}: data={d['data_source']}, n={d['n_records']}, "
-                            f"{tx['runs']}={len(d['runs'])}")
+        if d["n_records"] < 100_000 or len(d["runs"]) < 3:
+            warnings.append(f"{NAMES.get(db, db)}: n={d['n_records']}, {tx['runs']}={len(d['runs'])}")
+        rec = [r.get(f"recall@{k}") for r in d["runs"]]
+        if any(x is not None and x < 0.5 for x in rec):
+            print(f"PERINGATAN: recall@{k} {NAMES.get(db, db)} sangat rendah {rec}; hasil kemungkinan salah, periksa adapter/data.")
     foot = (tx["warn"] + " (" + "; ".join(warnings) + ")") if warnings else None
     if len({d["n_records"] for d in docs.values()}) > 1:
         print("PERINGATAN: jumlah record berbeda antar basis data, perbandingan tidak adil.")
