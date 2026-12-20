@@ -15,10 +15,16 @@ meliputi penyimpanan dokumen dan metadata, pencarian vektor (dense, sparse,
 dan hybrid), pencarian full-text dan regex, penyaringan metadata, serta
 retrieval multimodal (Chroma, n.d.-a).
 
-**[PERLU DICARI]** Pengembang (perusahaan/pendiri), tahun rilis pertama, dan
-masalah yang melatarbelakangi pembuatannya. Dokumentasi yang dibaca tidak
-memuat informasi ini; cari dari artikel jurnal/konferensi atau situs resmi
-perusahaan, jangan mengisi dari ingatan.
+Dalam survei sistem manajemen basis data vektor, Chroma dikategorikan sebagai
+sistem *native* yang sebagian besar berorientasi vektor, dengan tahun 2022
+(Pan et al., 2024, Tabel 6). Chroma juga dipakai sebagai penyimpan vektor pada
+aplikasi RAG di bidang biomedis dan klinis (Gomez-Cabello et al., 2025;
+Toro et al., 2024).
+
+**[PERLU DICARI]** Pengembang (perusahaan/pendiri) dan masalah yang
+melatarbelakangi pembuatannya. Informasi di Wikipedia belum boleh dipakai
+sebagai rujukan; cari dari sumber primer (rilis resmi di GitHub atau situs
+perusahaan) atau artikel ilmiah.
 
 ## 2. Model data
 
@@ -98,10 +104,19 @@ diakui ke klien setelah log menyimpannya secara persisten; log juga menjaga
 atomisitas penulisan multi-record. Query executor berkoordinasi dengan log
 agar hasil konsisten (Chroma, n.d.-f).
 
-**[PERLU DICARI]** Jaminan konsistensi pada mode single-node, posisi CAP,
-dan dukungan transaksi/ACID. Dokumentasi resmi yang dibaca tidak
-menyatakannya secara eksplisit. Hindari menyimpulkan sendiri; cari artikel
-ilmiah atau tandai sebagai "tidak dinyatakan dalam dokumentasi".
+Survei Pan et al. (2024, Bagian 6.1) menggambarkan Chroma sebagai sistem
+yang tersentralisasi (*centralized*). Survei yang sama menyatakan bahwa sistem
+terdistribusi harus melepaskan konsistensi data yang kuat demi ketersediaan
+tinggi, dan menyebut Qdrant tidak memberi jaminan konsistensi (Bagian 5.2);
+untuk Chroma, bagian itu tidak memuat pernyataan serupa (Pan et al., 2024).
+Patel et al. (2026, Bagian 4.1) menjelaskan Chroma yang dijalankan dalam mode
+embedded: latensi rendah tanpa overhead jaringan, tetapi dengan hambatan
+single-process dan tanpa penskalaan horizontal.
+
+**[PERLU DICARI]** Posisi CAP dan dukungan transaksi/ACID untuk Chroma.
+Survei Pan et al. (2024) tidak membahas CAP maupun ACID secara eksplisit,
+dan dokumentasi resmi juga tidak menyatakannya. Tuliskan sebagai "tidak
+dinyatakan dalam sumber yang ditinjau"; jangan menyimpulkan sendiri.
 
 ## 6. Skalabilitas dan ketersediaan
 
@@ -140,7 +155,16 @@ lagi mengumpulkan telemetri produk (Chroma, n.d.-e).
   pada lingkungan ini.
 - Recall@10 = 0,997 pada tiga pengulangan.
 
-## Referensi yang dipakai
+## Referensi jurnal (metadata sudah dicocokkan dengan halaman sumber)
+- Gomez-Cabello, C. A., Prabha, S., Haider, S. A., Genovese, A., Collaco, B. G., Wood, N. G., Bagaria, S., & Forte, A. J. (2025). Comparative evaluation of advanced chunking for retrieval-augmented generation in large language models for clinical decision support. *Bioengineering, 12*(11), 1194. https://doi.org/10.3390/bioengineering12111194
+- Muhetaer, M., Yusupu, A., Yifan, W., Mutalipu, M., & Hao, F. (2025). Medical QA dialogue datasets in RAG systems performance evaluation and ChatGPT optimization. *Scientific Reports, 15*, 44467. https://doi.org/10.1038/s41598-025-28015-4
+- Pan, J. J., Wang, J., & Li, G. (2024). Survey of vector database management systems. *The VLDB Journal, 33*(5), 1591-1615. https://doi.org/10.1007/s00778-024-00864-x
+- Patel, J., Dol, A., Chand, A., Soufargi, S., Sattari, S., Khwaja, M., & Rassool, R. (2026). Benchmarking open source vector databases. *Journal of Big Data and Artificial Intelligence, 4*(1). https://doi.org/10.54116/jbdai.v4i1.80
+- Ramasubbareddy, S., Remya, S., Easwaramoorthy, S. V., Reddy, G. A. S., Cho, Y. Y., & Pillai, M. J. (2026). A unified benchmarking framework for vector databases in scalable embedding-based image retrieval systems. *Frontiers in Computer Science, 8*. https://doi.org/10.3389/fcomp.2026.1819991
+- Toro, S., Anagnostopoulos, A. V., Bello, S. M., et al. (2024). Dynamic retrieval augmented generation of ontologies using artificial intelligence (DRAGON-AI). *Journal of Biomedical Semantics, 15*, 19. https://doi.org/10.1186/s13326-024-00320-3
+  (Daftar penulis lengkap ada 30 orang; tulis sesuai aturan APA edisi yang dipakai.)
+
+## Referensi dokumentasi resmi
 
 - Chroma. (n.d.-a). *Introduction*. Chroma Docs. Diakses 20 Desember 2026, dari https://docs.trychroma.com/docs/overview/introduction
 - Chroma. (n.d.-b). *Configure a collection*. Chroma Docs. Diakses 20 Desember 2026, dari https://docs.trychroma.com/docs/collections/configure
