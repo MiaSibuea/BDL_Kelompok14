@@ -27,21 +27,20 @@ class QdrantAdapter:
         self.c.create_payload_index(self.col, "label", PayloadSchemaType.INTEGER)
 
     def insert(self, ids, emb, labels, texts):
-        """Bulk insert per batch."""
-        for i in range(0, len(ids), BATCH):
-            j = min(i + BATCH, len(ids))
-            self.c.upsert(
-                self.col,
-                wait=True,
-                points=[
-                    PointStruct(
-                        id=int(ids[k]),
-                        vector=emb[k].tolist(),
-                        payload={"label": int(labels[k]), "text": str(texts[k])},
-                    )
-                    for k in range(i, j)
-                ],
-            )
+        """Bulk insert per batch menggunakan upload_points (aman & cepat)."""
+        def gen():
+            for k in range(len(ids)):
+                yield PointStruct(
+                    id=int(ids[k]),
+                    vector=emb[k].tolist(),
+                    payload={"label": int(labels[k]), "text": str(texts[k])},
+                )
+        self.c.upload_points(
+            collection_name=self.col,
+            points=gen(),
+            batch_size=BATCH,
+            wait=True,
+        )
 
     def wait_ready(self):
         """Tunggu indexing selesai (status collection = green)."""
