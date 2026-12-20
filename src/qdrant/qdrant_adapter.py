@@ -21,13 +21,13 @@ class QdrantAdapter:
             self.c.delete_collection(self.col)
         self.c.create_collection(
             self.col,
-            vectors_config=VectorParams(size=DIM, distance=Distance.COSINE),
-            hnsw_config=HnswConfigDiff(m=HNSW_M, ef_construct=EF_CONSTRUCT),
+            vectors_config=VectorParams(size=DIM, distance=Distance.COSINE, on_disk=True),
+            hnsw_config=HnswConfigDiff(m=HNSW_M, ef_construct=EF_CONSTRUCT, on_disk=True),
         )
         self.c.create_payload_index(self.col, "label", PayloadSchemaType.INTEGER)
 
     def insert(self, ids, emb, labels, texts):
-        """Bulk insert per batch menggunakan upload_points (aman & cepat)."""
+        """Bulk insert per batch menggunakan upload_points."""
         def gen():
             for k in range(len(ids)):
                 yield PointStruct(
@@ -64,7 +64,7 @@ class QdrantAdapter:
 
     def update(self, i, label):
         """Update metadata satu record."""
-        self.c.set_payload(self.col, payload={"label": int(label)}, points=[int(i)])
+        self.c.set_payload(self.col, payload={"label": int(label)}, points=[int(i)], wait=False)
 
     def search(self, vec):
         """Similarity search top-k, mengembalikan daftar id."""

@@ -1,11 +1,11 @@
-# Lingkungan identik untuk kedua DB: batas CPU & RAM sama.
+﻿# Lingkungan identik untuk kedua DB: batas CPU & RAM sama.
 # Versi di-pin; catat versi final di laporan.
 services:
   qdrant:
     image: qdrant/qdrant:v1.12.5
     container_name: bench_qdrant
     ports: ["6333:6333", "6334:6334"]
-    volumes: ["./data/qdrant:/qdrant/storage"]
+    volumes: ["qdrant_data:/qdrant/storage"]
     cpus: "4"
     mem_limit: 5g
   chroma:
@@ -19,3 +19,6 @@ services:
     volumes: ["./data/chroma:/chroma/chroma"]
     cpus: "4"
     mem_limit: 5g
+
+volumes:
+  qdrant_data:
