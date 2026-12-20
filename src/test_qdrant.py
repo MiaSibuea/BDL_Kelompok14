@@ -3,8 +3,8 @@ import numpy as np
 from config import TOP_K
 from qdrant.qdrant_adapter import QdrantAdapter
 
-d = np.load("data/dataset_5000.npz", allow_pickle=True)
-emb, labels, texts = d["emb"], d["labels"], d["texts"]
+d = np.load("data/dataset.npz", allow_pickle=True)
+emb, labels, texts = d["emb"][:5000], d["labels"][:5000], d["texts"][:5000]
 ids = np.arange(len(emb))
 
 db = QdrantAdapter()

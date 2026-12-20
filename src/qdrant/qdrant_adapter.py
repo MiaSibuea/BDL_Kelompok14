@@ -1,4 +1,4 @@
-"""Adapter Qdrant sesuai kontrak antarmuka kelompok."""
+﻿"""Adapter Qdrant sesuai kontrak antarmuka kelompok."""
 import time
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
