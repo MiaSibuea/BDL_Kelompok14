@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import time
 import numpy as np
@@ -36,7 +36,7 @@ def run_benchmark(db_name="qdrant"):
     t0 = time.perf_counter()
     print("[1/4] Memuat data/dataset.npz ...")
     d = np.load("data/dataset.npz", allow_pickle=True)
-    emb = d["emb"][:N_RECORDS]
+    emb = d["emb"][:N_RECORDS].astype(np.float32)
     labels = d["labels"][:N_RECORDS]
     texts = d["texts"][:N_RECORDS]
     ids = np.arange(len(emb))
