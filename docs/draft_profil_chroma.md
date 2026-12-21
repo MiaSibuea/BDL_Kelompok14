@@ -1,9 +1,4 @@
 # Profil Chroma (Dimensi 1-7)
-
-> Draf awal dari dokumentasi resmi Chroma (diakses 20 Desember 2026).
-> Bagian bertanda **[PERLU DICARI]** belum ada sumbernya; jangan diisi dari ingatan.
-> Untuk paper, sumber dokumentasi ini harus dilengkapi artikel jurnal (target >= 80% jurnal, 5 tahun terakhir).
-
 ## 1. Tujuan dan latar belakang
 
 Chroma adalah infrastruktur data sumber terbuka untuk AI yang dipakai pada
@@ -21,10 +16,17 @@ sistem *native* yang sebagian besar berorientasi vektor, dengan tahun 2022
 aplikasi RAG di bidang biomedis dan klinis (Gomez-Cabello et al., 2025;
 Toro et al., 2024).
 
-**[PERLU DICARI]** Pengembang (perusahaan/pendiri) dan masalah yang
-melatarbelakangi pembuatannya. Informasi di Wikipedia belum boleh dipakai
-sebagai rujukan; cari dari sumber primer (rilis resmi di GitHub atau situs
-perusahaan) atau artikel ilmiah.
+Chroma dikembangkan oleh perusahaan bernama Chroma yang berbasis di San
+Francisco dan didirikan bersama oleh Jeff Huber dan Anton Troynikov (Chroma,
+n.d.-i). Menurut pengumuman resminya, kebutuhan akan Chroma muncul saat tim
+bereksperimen dengan interpretabilitas *latent space* model dan memerlukan
+basis data vektor sumber terbuka yang andal serta mudah dipakai. Produk yang
+ada saat itu mereka nilai sulit digunakan dan pada dasarnya dirancang untuk
+kasus penggunaan lain, yaitu pencarian semantik berskala web (Chroma, 2023).
+
+Pada 23 Oktober 2026, Chroma mengumumkan perjanjian untuk bergabung dengan
+Replit. Versi sumber terbuka tetap dilanjutkan di bawah lisensi Apache 2.0,
+sedangkan layanan cloud dihentikan bertahap (Huber, 2026).
 
 ## 2. Model data
 
@@ -64,6 +66,10 @@ Pada single-node, indeks vektor memakai HNSW dengan parameter `space`,
 Chroma distributed dan Chroma Cloud memakai SPANN, bukan HNSW, dan parameter
 SPANN tidak dapat dikustomisasi (Chroma, n.d.-b).
 
+**[CATATAN]** Chroma Cloud dihentikan (read-only sejak 7 Desember 2026,
+pembacaan berhenti 22 Desember 2026) (Chroma, n.d.-l). Sesuaikan penyebutan
+Chroma Cloud di Bagian 3 dan 7.
+
 Pada versi distributed, komponennya adalah *gateway*, *log* (write-ahead log),
 *query executor*, *compactor*, dan *system database*. Log dan indeks yang
 sudah dibangun disimpan di cloud object storage, dengan SSD lokal sebagai
@@ -77,8 +83,20 @@ server tunggal (single-node) di Docker dengan `max_neighbors` = 16,
 pada Qdrant. Berbeda dengan Qdrant yang menetapkan `hnsw_ef` pada setiap
 query, Chroma menetapkan `ef_search` pada konfigurasi collection.
 
-**[PERLU DICARI]** Rincian struktur segment Chroma single-node (halaman
-arsitektur yang dibaca tidak menjelaskannya).
+Pada single-node, data tenant, database, collection, dan dokumen disimpan
+dalam satu basis data SQLite (`chroma.sqlite3`). Berkas ini memuat katalog
+sistem, *write-ahead log* (tabel `embeddings_queue`), dan *metadata segment*,
+termasuk indeks full-text FTS5. Setiap collection memiliki satu *metadata
+segment* dan satu *vector segment*; indeks HNSW milik vector segment disimpan
+di direktori terpisah bernama UUID (Amikos Tech, n.d.).
+
+**Verifikasi mandiri (Chroma 1.5.9).** Uji kecil dengan `PersistentClient`
+(3.000 vektor acak, 384 dimensi) menghasilkan dua segment untuk satu
+collection, yaitu `urn:chroma:segment/metadata/sqlite` dan
+`urn:chroma:segment/vector/hnsw-local-persisted`. Direktori vector segment
+berisi `header.bin`, `length.bin`, `link_lists.bin`, `data_level0.bin`, dan
+`index_metadata.pickle`. Uji ini bukan bagian dari benchmark kelompok dan
+tidak dijalankan melalui server Docker.
 
 ## 4. Bahasa query dan API
 
@@ -92,10 +110,18 @@ Penyaringan metadata memakai parameter `where` dengan operator `$eq`
 `where={"label": <angka>}` yang digabung dengan pencarian kemiripan.
 Dokumentasi penyaringan metadata yang dibaca tidak menyebut adanya indeks
 metadata (Chroma, n.d.-d), berbeda dengan Qdrant yang mendukung payload index
-(lihat profil Qdrant). Pada eksperimen, query filter Chroma tercatat jauh
-lebih lambat daripada operasi lain (rata-rata sekitar 1.150-1.650 ms pada 100.000
-record). Dugaan keterkaitan dengan ketiadaan indeks metadata belum dibuktikan
-dan perlu dinyatakan sebagai dugaan di Pembahasan.
+(lihat profil Qdrant). Pada eksperimen akhir
+(named volume, 100.000 record, tiga pengulangan), query filter Chroma
+rata-rata 69,05 ms, sekitar dua kali Qdrant (33,10 ms). Pada eksperimen awal
+dengan bind mount, filter Chroma mencapai rata-rata sekitar 1.371 ms, sehingga
+kelambatan awal terutama disebabkan jenis penyimpanan, bukan ketiadaan indeks
+metadata. Penyebab selisih 69,05 ms dengan 33,10 ms belum diuji, sehingga tidak
+boleh dikaitkan dengan ada atau tidaknya indeks metadata.
+
+**[CATATAN]** Pemeriksaan skema SQLite pada Chroma 1.5.9 (PersistentClient)
+menunjukkan adanya indeks `embedding_metadata_int_value` pada kolom
+`(key, int_value)`. Jadi, jangan menulis bahwa Chroma tidak memiliki indeks
+metadata. Apakah indeks ini dipakai oleh query filter eksperimen belum diuji.
 
 ## 5. Konsistensi dan transaksi
 
@@ -113,10 +139,12 @@ Patel et al. (2026, Bagian 4.1) menjelaskan Chroma yang dijalankan dalam mode
 embedded: latensi rendah tanpa overhead jaringan, tetapi dengan hambatan
 single-process dan tanpa penskalaan horizontal.
 
-**[PERLU DICARI]** Posisi CAP dan dukungan transaksi/ACID untuk Chroma.
-Survei Pan et al. (2024) tidak membahas CAP maupun ACID secara eksplisit,
-dan dokumentasi resmi juga tidak menyatakannya. Tuliskan sebagai "tidak
-dinyatakan dalam sumber yang ditinjau"; jangan menyimpulkan sendiri.
+Posisi Chroma dalam teorema CAP tidak dinyatakan dalam sumber yang ditinjau.
+Dukungan transaksi atau jaminan ACID secara menyeluruh juga tidak dinyatakan.
+Yang dinyatakan untuk versi distributed hanyalah persistensi log sebelum
+penulisan diakui, atomisitas penulisan multi-record, dan konsistensi hasil
+baca (Chroma, n.d.-f). Pernyataan tersebut tidak dapat diperluas menjadi klaim
+ACID atau diterapkan begitu saja pada single-node.
 
 ## 6. Skalabilitas dan ketersediaan
 
@@ -131,7 +159,12 @@ untuk embedding 1024 dimensi, dan tidak menyarankan RAM di bawah 2 GB
 (Chroma, n.d.-h). Latensi naik seiring membesarnya collection, dan query
 paralel efektif hingga sebanyak vCPU (Chroma, n.d.-h).
 
-**[PERLU DICARI]** Replikasi dan pemulihan dari kegagalan pada single-node.
+Untuk single-node, dokumentasi menyatakan bahwa setiap collection disimpan
+secara persisten ke disk, dan penulisan dicatat ke log lalu di-*flush* setiap
+sejumlah operasi tertentu (Chroma, n.d.-j). Replikasi, *failover*, dan
+prosedur pemulihan dari kegagalan pada single-node tidak dinyatakan dalam
+sumber resmi yang ditinjau. Untuk kebutuhan di luar batas single-node,
+dokumentasi mengarahkan ke deployment distributed (Chroma, n.d.-j).
 
 ## 7. Ekosistem dan operasional
 
@@ -143,17 +176,37 @@ dapat dibuat dengan model apa pun, termasuk OpenAI, Cohere, Hugging Face,
 dan sentence-transformers (Chroma, n.d.-a). Sejak versi 1.5.4 Chroma tidak
 lagi mengumpulkan telemetri produk (Chroma, n.d.-e).
 
-**[PERLU DICARI]** Biaya Chroma Cloud dan daftar integrasi framework AI
-(mis. LangChain, LlamaIndex), dari halaman harga/integrasi resmi.
+**Biaya Chroma Cloud (historis).** Chroma Cloud memakai tarif berbasis
+pemakaian (Chroma, n.d.-k):
+
+- Tulis: US$2,50 per GiB logis
+- Penyimpanan: US$0,33 per GiB per bulan
+- Query: US$0,0075 per TiB yang dipindai, ditambah US$0,09 per GiB hasil
+- *Fork* collection: US$0,03 per permintaan
+- Pengguna baru mendapat kredit US$5
+
+Tarif ini tidak lagi dapat dijadikan dasar perencanaan. Chroma Cloud menjadi
+*read-only* pada 7 Desember 2026 dan berhenti melayani pembacaan pada 22
+Desember 2026; versi sumber terbuka tidak terdampak (Chroma, n.d.-l).
+
+**Integrasi framework AI.** Dokumentasi mencantumkan integrasi dengan
+LangChain, LlamaIndex, Haystack, DeepEval, Braintrust, Contextual AI,
+OpenLLMetry, OpenLIT, Streamlit, Anthropic MCP, Google ADK, VoltAgent, dan
+Mem0 (Chroma, n.d.-m).
 
 ## Catatan temuan eksperimen yang relevan (untuk Pembahasan)
 
-- Penyimpanan bind mount di Docker Desktop Windows memperlambat insert Chroma
-  (sekitar 45 detik vs 1,75 detik untuk 5.000 record pada uji awal dengan
-  named volume). Dicatat di docs/kendala.md.
-- Insert 100.000 record memakan sekitar 1.960-2.000 detik (sekitar 50 rec/s)
-  pada lingkungan ini.
-- Recall@10 = 0,997 pada tiga pengulangan.
+- Penyimpanan bind mount di Docker Desktop Windows sangat memperlambat Chroma:
+  insert 100.000 record memakan sekitar 1.977 detik (bind mount) dibanding
+  67,83 detik (named volume), sekitar 29 kali lebih lambat. Dicatat di
+  docs/kendala.md dan results/chroma_benchmark_bindmount.csv.
+- Hasil final (named volume, 100.000 record, rata-rata tiga pengulangan):
+  insert 1.478 rec/s, read 47,54 ms, filter 69,05 ms, update 63,49 ms,
+  search 48,90 ms (QPS 20), Recall@10 = 0,997.
+- Chroma dan Qdrant dijalankan di laptop berbeda (Chroma: Intel Core
+  i7-13650HX; Qdrant: Intel Core i5-1335U, alokasi RAM Docker 3,68 GB), sehingga
+  selisih kinerja, terutama insert, tidak dapat dipisahkan dari perbedaan
+  perangkat keras. Memori dan disk tidak diukur.
 
 ## Referensi jurnal (metadata sudah dicocokkan dengan halaman sumber)
 - Gomez-Cabello, C. A., Prabha, S., Haider, S. A., Genovese, A., Collaco, B. G., Wood, N. G., Bagaria, S., & Forte, A. J. (2025). Comparative evaluation of advanced chunking for retrieval-augmented generation in large language models for clinical decision support. *Bioengineering, 12*(11), 1194. https://doi.org/10.3390/bioengineering12111194
@@ -174,3 +227,11 @@ lagi mengumpulkan telemetri produk (Chroma, n.d.-e).
 - Chroma. (n.d.-f). *Distributed architecture*. Chroma Docs. Diakses 20 Desember 2026, dari https://docs.trychroma.com/reference/architecture/distributed
 - Chroma. (n.d.-g). *Docker deployment*. Chroma Docs. Diakses 20 Desember 2026, dari https://docs.trychroma.com/guides/deploy/docker
 - Chroma. (n.d.-h). *Performance*. Chroma Docs. Diakses 20 Desember 2026, dari https://docs.trychroma.com/guides/deploy/performance
+- Amikos Tech. (n.d.). *Storage layout*. Chroma Cookbook. Diakses 21 Desember 2026, dari https://cookbook.chromadb.dev/core/storage-layout/
+- Chroma. (2023, 7 April). *Chroma raises $18M seed round*. https://www.trychroma.com/blog/seed
+- Chroma. (n.d.-i). *About*. GitHub. Diakses 21 Desember 2026, dari https://github.com/chroma-core/docs/blob/main/docs/about.md
+- Chroma. (n.d.-j). *Single-node performance*. Chroma Docs. Diakses 21 Desember 2026, dari https://docs.trychroma.com/guides/performance/single-node
+- Chroma. (n.d.-k). *Pricing*. Chroma Docs. Diakses 21 Desember 2026, dari https://docs.trychroma.com/cloud/pricing
+- Chroma. (n.d.-l). *Chroma Cloud wind-down timeline*. Diakses 21 Desember 2026, dari https://www.trychroma.com/cloud-wind-down
+- Chroma. (n.d.-m). *Chroma integrations*. Chroma Docs. Diakses 21 Desember 2026, dari https://docs.trychroma.com/integrations/chroma-integrations.md
+- Huber, J. (2026, 23 Oktober). *Chroma is joining Replit*. Chroma. https://www.trychroma.com/blog/chroma-joins-replit
