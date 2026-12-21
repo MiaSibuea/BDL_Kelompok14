@@ -21,8 +21,8 @@ class QdrantAdapter:
             self.c.delete_collection(self.col)
         self.c.create_collection(
             self.col,
-            vectors_config=VectorParams(size=DIM, distance=Distance.COSINE, on_disk=True),
-            hnsw_config=HnswConfigDiff(m=HNSW_M, ef_construct=EF_CONSTRUCT, on_disk=True),
+            vectors_config=VectorParams(size=DIM, distance=Distance.COSINE, on_disk=False),
+            hnsw_config=HnswConfigDiff(m=HNSW_M, ef_construct=EF_CONSTRUCT, on_disk=False),
         )
         self.c.create_payload_index(self.col, "label", PayloadSchemaType.INTEGER)
 
@@ -64,7 +64,7 @@ class QdrantAdapter:
 
     def update(self, i, label):
         """Update metadata satu record."""
-        self.c.set_payload(self.col, payload={"label": int(label)}, points=[int(i)], wait=False)
+        self.c.set_payload(self.col, payload={"label": int(label)}, points=[int(i)], wait=True)
 
     def search(self, vec):
         """Similarity search top-k, mengembalikan daftar id."""
